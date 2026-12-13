@@ -1,14 +1,16 @@
 import { CalendarPlus, ChartLine, Landmark, Settings, Telescope, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { BrandMark, Wordmark } from '@/components/brand'
-import { ENTRY_MONTH } from '@/mock/household'
 import { monthName } from '@/lib/format'
+import { currentMonth, useLedger } from '@/lib/ledger'
 import { useSession } from '@/lib/session'
 import { cn, initials } from '@/lib/utils'
 
-const nav = [
+type NavItem = { to: string; label: string; short?: string; icon: typeof ChartLine; end?: boolean; now?: boolean; mobileHidden?: boolean }
+
+const navFor = (entryLabel: string | null): NavItem[] => [
   { to: '/', label: 'Overview', icon: ChartLine, end: true },
-  { to: '/enter', label: `Enter ${monthName(ENTRY_MONTH)}`, short: 'Enter', icon: CalendarPlus, now: true },
+  ...(entryLabel ? [{ to: '/enter', label: entryLabel, short: 'Enter', icon: CalendarPlus, now: true }] : []),
   { to: '/accounts', label: 'Accounts', icon: Landmark },
   { to: '/planner', label: 'Planner', icon: Telescope },
   { to: '/household', label: 'Household', icon: Users },
@@ -17,6 +19,9 @@ const nav = [
 
 export function AppShell() {
   const me = useSession()
+  const { ledger } = useLedger()
+  // Viewers change nothing, so they get no entry form.
+  const nav = navFor(me.role === 'viewer' ? null : `Enter ${monthName(ledger?.entry ?? currentMonth())}`)
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <a

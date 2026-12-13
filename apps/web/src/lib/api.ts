@@ -84,3 +84,49 @@ export type ImportRejection = {
   problems?: string[]
   mismatches?: { month: string; sheetCents: number | null; importCents: number }[]
 }
+
+export type Account = {
+  id: string
+  name: string
+  institution: string | null
+  type: AccountType
+  liquid: boolean
+  kind: 'asset' | 'liability'
+  /** null = shared with the household */
+  ownerUserId: string | null
+  active: boolean
+  closedMonth: string | null
+  sort: number
+  /** First month with a balance, null before the first entry */
+  firstMonth: string | null
+  rates: { validFrom: string; annualRate: number }[]
+}
+
+export type BalanceRow = {
+  accountId: string
+  month: string
+  valueCents: number
+  source: 'manual' | 'import' | 'price' | 'schedule'
+  note: string | null
+  enteredBy: string | null
+}
+
+export type OneOffMonth = { month: string; note: string }
+
+export type Bucket = { id: string; name: string; amountCents: number; monthlyAccrualCents: number | null; startMonth: string | null }
+
+/** GET /months/:month: what the entry form shows. */
+export type MonthEntry = {
+  month: string
+  complete: boolean
+  accounts: {
+    accountId: string
+    name: string
+    kind: 'asset' | 'liability'
+    ownerUserId: string | null
+    valueCents: number | null
+    note: string | null
+    enteredBy: string | null
+    previousCents: number | null
+  }[]
+}
