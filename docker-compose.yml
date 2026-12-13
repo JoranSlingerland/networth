@@ -17,6 +17,14 @@ services:
   # Not published: only nginx in the web service reaches it.
   networth-api:
     image: ${NETWORTH_IMAGE:-ghcr.io/joranslingerland/networth}-api:${NETWORTH_TAG:-latest}
+    environment:
+      # Where people open the app; passkeys only work on this exact host.
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL, e.g. https://networth.example.nl}
+      # openssl rand -base64 32. Changing it signs everyone out.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET to 32+ random characters}
+      # Optional: smtp(s)://user:pass@host:port for sign-in links by email.
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     volumes:
       - networth-data:/data
     restart: unless-stopped

@@ -23,6 +23,8 @@ npm run dev:api     # http://localhost:3000/api/health, creates apps/api/data/ne
 npm run dev:web     # http://localhost:5173, forwards /api to the API
 ```
 
+**First sign-in:** with no users yet, the API prints a one-time setup link in its output. Open it to create the owner account and save a passkey; invite everyone else from the Household page. Sign-in links by email are printed there too in development, since there is no mail server. To start over, stop the API and delete `apps/api/data/networth.db`.
+
 Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 
 Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Migrations run when the API starts.
@@ -31,8 +33,20 @@ Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Mig
 
 ```sh
 docker build -t networth:local . && docker build --target api -t networth-api:local .
+export PUBLIC_URL=http://localhost:8080 BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
 NETWORTH_IMAGE=networth NETWORTH_TAG=local docker compose up   # http://localhost:8080
 ```
+
+The API container needs these, set as Coolify secrets in production:
+
+| Variable             | Required | What it is                                                                                    |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`         | Yes      | Where people open the app, e.g. `https://networth.example.nl`. Passkeys only work on its host |
+| `BETTER_AUTH_SECRET` | Yes      | 32+ random characters (`openssl rand -base64 32`). Changing it signs everyone out             |
+| `SMTP_URL`           | No       | `smtp(s)://user:pass@host:port`. Without it there are no email sign-in links                  |
+| `MAIL_FROM`          | No       | Sender address, default `Networth <networth@your-host>`                                       |
+
+On first start the API logs a one-time setup link for the owner account (valid 24 hours, replaced on every restart until used).
 
 ## Release
 

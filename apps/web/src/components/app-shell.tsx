@@ -1,9 +1,9 @@
 import { CalendarPlus, ChartLine, Landmark, Settings, Telescope, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { BrandMark, Wordmark } from '@/components/brand'
-import { ENTRY_MONTH, household } from '@/mock/household'
+import { ENTRY_MONTH } from '@/mock/household'
 import { monthName } from '@/lib/format'
-import { me } from '@/lib/series'
+import { useSession } from '@/lib/session'
 import { cn, initials } from '@/lib/utils'
 
 const nav = [
@@ -16,6 +16,7 @@ const nav = [
 ]
 
 export function AppShell() {
+  const me = useSession()
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <a
@@ -31,7 +32,7 @@ export function AppShell() {
           <BrandMark />
           <Wordmark />
         </div>
-        <p className="mt-1 px-2 pl-[3.1rem] text-xs text-muted-foreground">{household.name}</p>
+        <p className="mt-1 px-2 pl-[3.1rem] text-xs text-muted-foreground">{me.household.name}</p>
 
         <nav aria-label="Main" className="mt-10 flex flex-col gap-0.5">
           {nav.map((item) => (
@@ -53,9 +54,9 @@ export function AppShell() {
         </nav>
 
         <div className="mt-auto flex items-center gap-3 px-2">
-          <span className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold">{initials(me.name)}</span>
+          <span className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold">{initials(me.user.name)}</span>
           <div className="min-w-0 text-sm">
-            <p className="truncate font-medium">{me.name}</p>
+            <p className="truncate font-medium">{me.user.name}</p>
             <p className="text-xs text-muted-foreground capitalize">{me.role}</p>
           </div>
         </div>

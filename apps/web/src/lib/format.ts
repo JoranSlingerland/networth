@@ -45,7 +45,9 @@ const toDate = (m: string) => new Date(`${m}T00:00:00Z`)
 export const monthLabel = (m: Month) => monthShort.format(toDate(m))
 export const monthLong = (m: Month) => monthLongFmt.format(toDate(m))
 export const monthName = (m: Month) => monthOnly.format(toDate(m))
-export const dayLabel = (d: string) => dayFmt.format(toDate(d))
+const dayLocal = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+/** A calendar date (2026-12-20) or a timestamp from the API, shown in local time. */
+export const dayLabel = (d: string) => (d.length === 10 ? dayFmt.format(toDate(d)) : dayLocal.format(new Date(d)))
 export const yearOf = (m: Month) => Number(m.slice(0, 4))
 
 /** Whole months from `from` to `to` (0 when equal). */
