@@ -1,5 +1,5 @@
 {
-  "name": "@vermogen/web",
+  "name": "@networth/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@vermogen/core": "^0.0.0",
+    "@networth/core": "^0.0.0",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

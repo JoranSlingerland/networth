@@ -1,4 +1,4 @@
-# Vermogen tracker web app plan
+# Networth web app plan
 
 Source: the "Vermogen tracker web app plan" doc, as of 2026-12-13.
 
@@ -156,20 +156,22 @@ One Git repo, two containers, deployed by Coolify from a push to main; this time
 **Repo layout**
 
 ```
-vermogen/
+networth/
   apps/web/        Vite + React frontend
   apps/api/        Hono API, Drizzle schema, jobs
   packages/core/   zod schemas, money and return maths (XIRR, annuity, weighted return)
-  docker/          web.Dockerfile (Node build, nginx serve), api.Dockerfile
+  nginx/           nginx template and security headers for the web image
+  Dockerfile       two targets: api, and web (Node build, nginx serve)
   docker-compose.yml
-  scripts/         import-sheet.ts, backup.sh
+  scripts/         release.mjs, import-sheet.ts, backup.sh
 ```
 
 **Pipeline**
 
-1. GitHub Actions on every push: typecheck, lint, Vitest (core maths must stay at full coverage)
-2. On main: build both images, push to GHCR
-3. Coolify webhook pulls and redeploys the compose stack
+1. GitHub Actions on every pull request: typecheck, lint, format, Vitest (core maths must stay at full coverage), build, then both images built and smoke-tested together
+2. On main: push both images to GHCR as `edge`
+3. Release: `scripts/release.mjs` tags origin/main as `vX.Y.Z` once its CI passed; CI pushes `X.Y.Z`, `X.Y` and `latest` and creates the GitHub release
+4. Coolify pulls the release images and redeploys the compose stack
 
 **Operations**
 
@@ -204,14 +206,14 @@ Phase 1 alone replaces the sheet; each later phase adds automation. Effort is a 
 
 With bank sync parked, the main risk is data leaking between users; everything else is a known build.
 
-| Risk                                             | Impact                                    | Mitigation                                                             |
-| ------------------------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------- |
-| A query misses the household or owner filter     | One user sees another's personal accounts | All data access through one scoped layer; isolation tests per endpoint |
-| A user loses their only passkey                  | Locked out                                | Second passkey per user, magic-link recovery, owner can reset          |
-| SQLite file lost or corrupted                    | All history gone                          | Nightly encrypted backup plus monthly restore test                     |
-| Return maths wrong (XIRR edge cases, month ends) | Misleading figures                        | Core package unit-tested against the V3 sheet values                   |
-| Box 3 rules change                               | Snapshot misread as a tax figure          | Show balances on 1 January only, no tax calculation                    |
-| Maintenance drifts                               | Dependencies go stale                     | Renovate in the repo, monthly merge                                    |
+| Risk                                             | Impact                                    | Mitigation                                                                |
+| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------- |
+| A query misses the household or owner filter     | One user sees another's personal accounts | All data access through one scoped layer; isolation tests per endpoint    |
+| A user loses their only passkey                  | Locked out                                | Second passkey per user, magic-link recovery, owner can reset             |
+| SQLite file lost or corrupted                    | All history gone                          | Nightly encrypted backup plus monthly restore test                        |
+| Return maths wrong (XIRR edge cases, month ends) | Misleading figures                        | Core package unit-tested against the V3 sheet values                      |
+| Box 3 rules change                               | Snapshot misread as a tax figure          | Show balances on 1 January only, no tax calculation                       |
+| Maintenance drifts                               | Dependencies go stale                     | Dependabot in the repo, weekly npm and monthly Actions and Docker updates |
 
 **Open questions**
 
