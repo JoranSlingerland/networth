@@ -1,6 +1,6 @@
 # Networth web app plan
 
-Source: the "Vermogen tracker web app plan" doc, as of 2026-12-13.
+Source: the "Networth web app plan" doc, as of 2026-12-13.
 
 ## Goal and scope
 

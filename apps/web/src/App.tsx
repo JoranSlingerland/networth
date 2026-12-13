@@ -1,31 +1,44 @@
-import { useEffect, useState } from 'react'
-import { cents, formatEuro } from '@networth/core'
-
-type Health = 'checking' | 'ok' | 'down'
+import { useEffect } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { AppShell } from '@/components/app-shell'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { applyTheme, useUi } from '@/lib/store'
+import { Accounts } from '@/pages/accounts'
+import { EnterMonth } from '@/pages/enter-month'
+import { Household } from '@/pages/household'
+import { Overview } from '@/pages/overview'
+import { Planner } from '@/pages/planner'
+import { Settings } from '@/pages/settings'
+import { AcceptInvite, NotFound, SignIn } from '@/pages/sign-in'
 
 export function App() {
-  const [health, setHealth] = useState<Health>('checking')
-
+  const theme = useUi((s) => s.theme)
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => setHealth(r.ok ? 'ok' : 'down'))
-      .catch(() => setHealth('down'))
-  }, [])
+    applyTheme(theme)
+    if (theme !== 'system') return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => applyTheme('system')
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [theme])
 
   return (
-    <main className="mx-auto max-w-3xl p-8 font-sans">
-      <h1 className="text-3xl font-semibold tracking-tight">Networth</h1>
-      <p className="mt-2 text-neutral-500">Net worth tracker. Phase 1 scaffold.</p>
-      <dl className="mt-8 grid grid-cols-2 gap-4">
-        <div className="rounded-lg border p-4">
-          <dt className="text-sm text-neutral-500">API</dt>
-          <dd className="mt-1 text-lg font-medium">{health}</dd>
-        </div>
-        <div className="rounded-lg border p-4">
-          <dt className="text-sm text-neutral-500">Net worth</dt>
-          <dd className="mt-1 text-lg font-medium">{formatEuro(cents(0))}</dd>
-        </div>
-      </dl>
-    </main>
+    <TooltipProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="sign-in" element={<SignIn />} />
+          <Route path="invite/:token" element={<AcceptInvite />} />
+          <Route element={<AppShell />}>
+            <Route index element={<Overview />} />
+            <Route path="enter" element={<EnterMonth />} />
+            <Route path="accounts" element={<Accounts />} />
+            <Route path="planner" element={<Planner />} />
+            <Route path="household" element={<Household />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </TooltipProvider>
   )
 }

@@ -19,11 +19,21 @@
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-imports": "error",
     "eqeqeq": ["error", "smart"],
-    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "no-console": [
+      "warn",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
     "no-await-in-loop": "off",
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off",
@@ -32,17 +42,27 @@
     "import/no-unassigned-import": "off",
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/consistent-return": "off",
-    "typescript/no-unnecessary-type-parameters": "off"
+    "typescript/no-unnecessary-type-parameters": "off",
+    "react/no-unstable-nested-components": [
+      "warn",
+      {
+        "allowAsProps": true
+      }
+    ]
   },
   "ignorePatterns": ["dist", "coverage", "apps/api/drizzle"],
   "overrides": [
     {
       "files": ["apps/api/src/index.ts", "scripts/**"],
-      "rules": { "no-console": "off" }
+      "rules": {
+        "no-console": "off"
+      }
     },
     {
       "files": ["apps/web/src/components/ui/**"],
-      "rules": { "react/only-export-components": "off" }
+      "rules": {
+        "react/only-export-components": "off"
+      }
     }
   ],
   "options": {
