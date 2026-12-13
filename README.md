@@ -29,6 +29,17 @@ Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 
 Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Migrations run when the API starts.
 
+## Import the sheet
+
+The Vermogen tracker V3 history comes in once, into a household that has no accounts yet:
+
+1. In Google Sheets, download the **Data**, **Totals**, **Buckets** and **One-offs** tabs with File → Download → CSV, into one folder outside this repo.
+2. Check them first: `npm run import-sheet -- you@example.nl C:/path/to/folder --dry-run`. It lists every row it can't read, and every month where net worth differs from the Totals tab, to the cent.
+3. Import: the same command without `--dry-run`. On the server, copy the folder in and run it there:
+   `docker compose cp ./sheet networth-api:/tmp/sheet && docker compose exec networth-api node dist/cli.js import-sheet you@example.nl /tmp/sheet`
+
+You give the email of the household owner. Nothing is written unless every month matches, and the import is one write, so it lands completely or not at all. Return percentages become a rate history per account, with a new rate wherever the sheet's rate changes. An account whose last balance is before the latest month comes in closed. Every account comes in shared; each person can make their own personal afterwards. Buckets come in as fixed amounts, so set a monthly amount on the Accounts page for a fund that grows. Delete the CSV files afterwards: they hold your balances.
+
 ## API
 
 Everything under `/api` needs a session, and every query is limited to your household. Someone else's personal account answers 404, exactly like an id that doesn't exist. Viewers can read; owners and members can change the money. Amounts are integer cents, and months are the first day of the month (`2026-12-01`).
