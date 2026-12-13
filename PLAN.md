@@ -30,21 +30,21 @@ The app replaces the Vermogen tracker V3 sheet with a self-hosted web app on the
 
 The frontend is the Packetwalk stack unchanged; the one addition is a small API, because a finance tracker must sync between laptop and phone and IndexedDB alone keeps data in one browser.
 
-| Layer           | Choice                                        | Same as Packetwalk | Notes                                                                                |
-| --------------- | --------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Build           | Vite + React + TypeScript                     | Yes                | Strict TS, path aliases                                                              |
-| UI              | shadcn/ui + Tailwind                          | Yes                | Dashboard cards, tables, dialogs                                                     |
-| Charts          | Recharts (via shadcn charts)                  | New                | Replaces React Flow, which this app does not need                                    |
-| State           | Zustand                                       | Yes                | UI state, selected month, filters                                                    |
-| Local store     | Dexie / IndexedDB                             | Yes                | Offline cache and outbox for writes made offline                                     |
-| CSV import      | Papa Parse                                    | Yes                | Sheet export and bank CSVs                                                           |
-| Forms           | react-hook-form + zod                         | New                | Monthly entry form, validation shared with the API                                   |
-| Money and dates | Integer cents, date-fns                       | New                | No floats for amounts                                                                |
-| Tests           | Vitest                                        | Yes                | Return maths (XIRR, weighted return, annuity) and tenant isolation fully unit-tested |
-| API             | Hono on Node + SQLite (Drizzle ORM)           | New                | One small service, TypeScript end to end, zod schemas shared                         |
-| Auth            | Better Auth, passkey and organization plugins | New                | Runs inside the API; users, sessions, households as organizations, invites and roles |
-| Container       | Multi-stage Docker: Node build, nginx serve   | Yes                | nginx also proxies /api to the API container                                         |
-| Hosting         | Coolify, behind Tailscale + IP allowlist      | Yes                | Own subdomain, Tailscale only                                                        |
+| Layer           | Choice                                      | Same as Packetwalk | Notes                                                                                                               |
+| --------------- | ------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Build           | Vite + React + TypeScript                   | Yes                | Strict TS, path aliases                                                                                             |
+| UI              | shadcn/ui + Tailwind                        | Yes                | Dashboard cards, tables, dialogs                                                                                    |
+| Charts          | Recharts (via shadcn charts)                | New                | Replaces React Flow, which this app does not need                                                                   |
+| State           | Zustand                                     | Yes                | UI state, selected month, filters                                                                                   |
+| Local store     | Dexie / IndexedDB                           | Yes                | Offline cache and outbox for writes made offline                                                                    |
+| CSV import      | Papa Parse                                  | Yes                | Sheet export and bank CSVs                                                                                          |
+| Forms           | react-hook-form + zod                       | New                | Monthly entry form, validation shared with the API                                                                  |
+| Money and dates | Integer cents, date-fns                     | New                | No floats for amounts                                                                                               |
+| Tests           | Vitest                                      | Yes                | Return maths (XIRR, weighted return, annuity) and tenant isolation fully unit-tested                                |
+| API             | Hono on Node + SQLite (Drizzle ORM)         | New                | One small service, TypeScript end to end, zod schemas shared                                                        |
+| Auth            | Better Auth, passkey and magic-link plugins | New                | Runs inside the API; users, sessions and passkeys. Households, roles and single-use invite links are our own tables |
+| Container       | Multi-stage Docker: Node build, nginx serve | Yes                | nginx also proxies /api to the API container                                                                        |
+| Hosting         | Coolify, behind Tailscale + IP allowlist    | Yes                | Own subdomain, Tailscale only                                                                                       |
 
 Why Hono + SQLite rather than ASP.NET Core + Postgres: one language across client and server, shared zod types, and a single-file database that is trivial to back up. Decided on 13 Dec 2026: Hono for the API.
 

@@ -10,6 +10,6 @@ export default defineConfig({
   },
   server: {
     // Same-origin in dev too, mirroring nginx in production.
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': process.env.NETWORTH_API_URL ?? 'http://localhost:3000' },
   },
 })
