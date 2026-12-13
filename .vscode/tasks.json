@@ -1,0 +1,166 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "detail": "API on http://localhost:3000 and the web app on http://localhost:5173",
+      "dependsOn": ["api: dev", "web: dev"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "web: dev",
+      "detail": "Vite dev server on http://localhost:5173; forwards /api to the API",
+      "type": "npm",
+      "script": "dev:web",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": {
+          "regexp": "^[ ]*(error)[ ]+(.*)$",
+          "severity": 1,
+          "message": 2
+        },
+        "background": {
+          "activesBegin": "VITE",
+          "activesEnd": "ready in|Local:"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "api: dev",
+      "detail": "Hono API on http://localhost:3000 (restarts on change); runs migrations on start",
+      "type": "npm",
+      "script": "dev:api",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "networth-api",
+        "pattern": {
+          "regexp": "^__never__$"
+        },
+        "background": {
+          "activesBegin": "^",
+          "activesEnd": "networth api listening on"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "test",
+      "type": "npm",
+      "script": "test",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "test: watch",
+      "type": "npm",
+      "script": "test:watch",
+      "isBackground": true,
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "typecheck",
+      "type": "npm",
+      "script": "typecheck",
+      "group": "build",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "lint",
+      "type": "npm",
+      "script": "lint",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "format",
+      "type": "npm",
+      "script": "format",
+      "problemMatcher": []
+    },
+    {
+      "label": "build",
+      "type": "npm",
+      "script": "build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "db: generate",
+      "detail": "Write a migration for changes to apps/api/src/db/schema.ts",
+      "type": "npm",
+      "script": "db:generate",
+      "problemMatcher": []
+    },
+    {
+      "label": "db: studio",
+      "detail": "Drizzle Studio on the local database",
+      "type": "npm",
+      "script": "db:studio",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "docker: build",
+      "type": "shell",
+      "command": "docker build -t networth:local . && docker build --target api -t networth-api:local .",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "docker: run",
+      "detail": "Serves the local images on http://localhost:8080",
+      "type": "shell",
+      "command": "docker compose up",
+      "dependsOn": "docker: build",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      },
+      "options": {
+        "env": {
+          "NETWORTH_IMAGE": "networth",
+          "NETWORTH_TAG": "local"
+        }
+      }
+    },
+    {
+      "label": "release",
+      "detail": "Show the next version and its commits, confirm, then tag origin/main and push the tag; CI publishes the images and a GitHub release",
+      "type": "shell",
+      "command": "node scripts/release.mjs ${input:bump}",
+      // Asks for confirmation in the terminal, so give it focus.
+      "presentation": { "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "bump",
+      "type": "pickString",
+      "description": "Version bump",
+      "options": ["patch", "minor", "major"],
+      "default": "patch"
+    }
+  ]
+}

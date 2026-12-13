@@ -1,23 +1,25 @@
+# Networth as a Coolify "Docker Compose" resource.
+#
+# No host port is published: on Coolify, give the web service a domain and the
+# proxy routes to port 80. Locally, docker-compose.override.yml (picked up by
+# `docker compose up`) publishes it on http://localhost:8080.
 services:
   web:
-    build:
-      context: .
-      dockerfile: docker/web.Dockerfile
-    ports:
-      - "8080:80"
+    image: ${NETWORTH_IMAGE:-ghcr.io/joranslingerland/networth}:${NETWORTH_TAG:-latest}
+    environment:
+      NETWORTH_API_URL: http://networth-api:3000
+    expose:
+      - '80'
     depends_on:
-      - api
+      - networth-api
     restart: unless-stopped
 
-  api:
-    build:
-      context: .
-      dockerfile: docker/api.Dockerfile
-    environment:
-      DATABASE_URL: file:/data/vermogen.db
+  # Not published: only nginx in the web service reaches it.
+  networth-api:
+    image: ${NETWORTH_IMAGE:-ghcr.io/joranslingerland/networth}-api:${NETWORTH_TAG:-latest}
     volumes:
-      - vermogen-data:/data
+      - networth-data:/data
     restart: unless-stopped
 
 volumes:
-  vermogen-data:
+  networth-data:

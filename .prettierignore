@@ -1,2 +1,5 @@
-apps/api/drizzle
+# Build output and generated files
+dist
+coverage
 package-lock.json
+apps/api/drizzle

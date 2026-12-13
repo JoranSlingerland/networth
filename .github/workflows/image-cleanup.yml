@@ -1,0 +1,41 @@
+name: Image cleanup
+
+# Every push to main publishes both images as `edge` and `sha-<commit>`, so the
+# builds that `edge` has moved on from pile up in the registry, still tagged
+# `sha-...`. Once a week, delete all but the newest 10 of those, per image.
+#
+# Never deleted: `latest`, `edge` and every release tag (`1.4.0`, `1.4`: the
+# only tags with a dot). Untagged top-level images go too.
+#
+# To see what a run would delete, start it by hand with "Dry run" ticked (the default).
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (list what would be deleted, delete nothing)
+        type: boolean
+        default: true
+
+concurrency:
+  group: image-cleanup
+
+permissions:
+  packages: write
+
+jobs:
+  cleanup:
+    name: Delete old builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          packages: networth,networth-api
+          exclude-tags: latest,edge,*.*
+          keep-n-tagged: 10
+          delete-untagged: true
+          # A scheduled run deletes; a run started by hand only lists, unless the box is unticked.
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          validate: true

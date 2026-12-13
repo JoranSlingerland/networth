@@ -1,58 +1,178 @@
 name: CI
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+    tags: ['v*']
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  verify:
+    name: Typecheck, test, build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run format:check
       - run: npm test
+      - run: npm run build
 
-  images:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: check
+  image:
+    name: Docker image
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        image: [web, api]
+    outputs:
+      image: ${{ steps.name.outputs.image }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Lowercase image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+
+      # GHCR names must be lowercase; the repo is JoranSlingerland/networth.
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      # main -> edge; v1.2.3 -> 1.2.3, 1.2 and latest; PRs -> pr-N (built, not pushed)
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=pr
+            type=sha
+
+      - id: meta-api
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.name.outputs.image }}-api
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=pr
+            type=sha
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Build both images into the local Docker daemon and test them together
+      # before anything is pushed.
+      - name: Build web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: web
+          load: true
+          tags: networth:ci
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: api
+          load: true
+          tags: networth-api:ci
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker network create vm
+          docker run -d --name api --network vm --network-alias networth-api networth-api:ci
+          docker run -d --name web --network vm -p 8080:80 networth:ci
+          for i in $(seq 30); do curl -fs localhost:8080/api/health >/dev/null && break; sleep 1; done
+
+          echo "web serves the app with the CSP"
+          body=$(curl -fsS localhost:8080/some/route); grep -q '<div id="root">' <<<"$body"
+          headers=$(curl -fsSI localhost:8080/); grep -qi "content-security-policy: default-src 'self'; connect-src 'self'" <<<"$headers"
+          echo "web forwards /api to the API, which reports this build's version"
+          health=$(curl -fsS localhost:8080/api/health); echo "$health"
+          grep -q '"version":"${{ steps.meta.outputs.version }}"' <<<"$health"
+          echo "the API ran its migrations on the volume"
+          docker exec api test -s /data/networth.db
+          echo "web without the API answers /api with 503"
+          docker stop api
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/health)" = 503
+
+      - name: Container logs
+        if: always()
+        run: docker logs web; docker logs api
+
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+
+      # Same inputs as above, so these are cache hits.
+      - name: Push web image
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/${{ matrix.image }}.Dockerfile
+          target: web
           push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+
+      - name: Push API image
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: api
+          push: true
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          gh release create "$TAG" --verify-tag --generate-notes \
+            --notes "Images: \`${IMAGE}:${TAG#v}\` and \`${IMAGE}-api:${TAG#v}\`"

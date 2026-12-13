@@ -1,0 +1,6 @@
+{
+  "version": "0.2",
+  "language": "en,nl",
+  "words": ["coolify", "dexie", "drizzle", "hono", "joranslingerland", "libsql", "networth", "oxlint", "papaparse", "shadcn", "tsup", "vermogen", "xirr"],
+  "ignorePaths": ["node_modules", "dist", "package-lock.json", "apps/api/drizzle"]
+}
