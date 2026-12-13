@@ -10,7 +10,7 @@ export const euro = (cents: number) => {
   const v = Math.round(cents / 100)
   return v < 0 ? `\u2212${euro0.format(-v)}` : euro0.format(v)
 }
-export const euroCents = (cents: number) => euro2.format(cents / 100)
+export const euroCents = (cents: number) => (cents < 0 ? `\u2212${euro2.format(-cents / 100)}` : euro2.format(cents / 100))
 export const amount = (cents: number) => plain0.format(Math.round(cents / 100))
 
 /** Signed amount with a real minus sign: +€ 1.240 / −€ 830 */

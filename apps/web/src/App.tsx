@@ -9,6 +9,7 @@ import { applyTheme, useUi } from '@/lib/store'
 import { Accounts } from '@/pages/accounts'
 import { EnterMonth } from '@/pages/enter-month'
 import { Household } from '@/pages/household'
+import { ImportSheet } from '@/pages/import-sheet'
 import { Overview } from '@/pages/overview'
 import { Planner } from '@/pages/planner'
 import { Settings } from '@/pages/settings'
@@ -50,6 +51,7 @@ export function App() {
                 <Route path="planner" element={<Planner />} />
                 <Route path="household" element={<Household />} />
                 <Route path="settings" element={<Settings />} />
+                <Route path="import" element={<ImportSheet />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Route>

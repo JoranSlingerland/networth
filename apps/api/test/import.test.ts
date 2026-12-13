@@ -1,10 +1,7 @@
 // cspell:words liabilty oktober
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join as joinPath } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkTotals, parseAmount, parseMonths, parseRate, parseSheet, type SheetError } from '../src/import/sheet'
-import { importSheet, readSheetFolder } from '../src/import/write'
+import { sheetTabOf } from '@networth/core'
 import { call, join, newHousehold } from './helpers'
 
 /*
@@ -37,20 +34,9 @@ const ONE_OFFS = `Month,Note
 Feb 2024,Closed the old account
 `
 
-function folder(files: Record<string, string>) {
-  const dir = mkdtempSync(joinPath(tmpdir(), 'networth-sheet-'))
-  for (const [name, text] of Object.entries(files)) writeFileSync(joinPath(dir, name), text)
-  return dir
-}
+const FILES = { data: DATA, totals: TOTALS, buckets: BUCKETS, oneOffs: ONE_OFFS }
 
-const sheetFolder = (overrides: Record<string, string> = {}) =>
-  folder({
-    'Vermogen tracker V3 - Data.csv': DATA,
-    'Vermogen tracker V3 - Totals.csv': TOTALS,
-    'Vermogen tracker V3 - Buckets.csv': BUCKETS,
-    'Vermogen tracker V3 - One-offs.csv': ONE_OFFS,
-    ...overrides,
-  })
+const importCall = (cookie: string, files: Record<string, string> = FILES, dryRun = false) => call('/import/sheet', { body: { files, dryRun }, cookie })
 
 describe('reading the sheet', () => {
   it('reads months the way the tabs show them', () => {
@@ -131,24 +117,34 @@ describe('reading the sheet', () => {
     expect(() => parseSheet({ data: 'Date,Value\n', totals: TOTALS })).toThrow(/no "account" column/)
   })
 
-  it('finds the tabs in a folder of downloads', () => {
-    const files = readSheetFolder(sheetFolder())
-    expect(files.data).toBe(DATA)
-    expect(files.oneOffs).toBe(ONE_OFFS)
-    expect(() => readSheetFolder(folder({ 'Data.csv': DATA }))).toThrow(/No Totals CSV/)
+  it('recognises the tabs by their download names', () => {
+    expect(sheetTabOf('Vermogen tracker V3 - Data.csv')).toBe('data')
+    expect(sheetTabOf('Vermogen tracker V3 - Totals (1).csv')).toBe('totals')
+    expect(sheetTabOf('Vermogen tracker V3 - One-offs.csv')).toBe('oneOffs')
+    expect(sheetTabOf('buckets.CSV')).toBe('buckets')
+    expect(sheetTabOf('Vermogen tracker V3 - Dashboard.csv')).toBeNull()
   })
 })
 
 describe('importing the sheet', () => {
-  it('imports everything into an empty household, in one go', async () => {
+  it('checks first, then imports everything into an empty household in one go', async () => {
     const owner = await newHousehold('Sam')
-    const files = readSheetFolder(sheetFolder())
 
-    const dry = await importSheet({ email: owner.email, files, dryRun: true })
-    expect(dry).toMatchObject({ ok: true, written: false, months: 3 })
+    const dry = await importCall(owner.cookie, FILES, true)
+    expect(dry.status).toBe(200)
+    expect(dry.json).toMatchObject({ written: false, months: 3, from: '2024-01-01', to: '2024-03-01', balances: 8 })
+    expect(dry.json!.accounts[1]).toEqual({
+      name: 'Old savings',
+      type: 'savings',
+      liquid: true,
+      kind: 'asset',
+      closedMonth: '2024-02-01',
+      rates: 1,
+      balances: 2,
+    })
     expect((await call('/accounts', { cookie: owner.cookie })).json!.accounts).toEqual([])
 
-    expect(await importSheet({ email: owner.email.toUpperCase(), files })).toMatchObject({ ok: true, written: true })
+    expect((await importCall(owner.cookie)).json).toMatchObject({ written: true, months: 3 })
     const accounts = (await call('/accounts', { cookie: owner.cookie })).json!.accounts
     expect(accounts.map((a: { name: string; active: boolean; ownerUserId: null }) => [a.name, a.active, a.ownerUserId])).toEqual([
       ['Joint savings', true, null],
@@ -168,34 +164,43 @@ describe('importing the sheet', () => {
     expect((await call('/one-off-months', { cookie: owner.cookie })).json!.oneOffMonths).toHaveLength(1)
 
     // Once is enough: a second import would double everything.
-    expect(await importSheet({ email: owner.email, files })).toMatchObject({ ok: false, reason: expect.stringMatching(/already has accounts/) })
+    const again = await importCall(owner.cookie, FILES, true)
+    expect(again.status).toBe(409)
+    expect(again.json!.error).toMatch(/already has accounts/)
   })
 
   it("writes nothing when a month doesn't match the Totals tab", async () => {
     const owner = await newHousehold('Sam')
-    const totals = TOTALS.replace('"-€189,149.50"', '"-€189,149.00"')
-    const result = await importSheet({ email: owner.email, files: readSheetFolder(sheetFolder({ 'Vermogen tracker V3 - Totals.csv': totals })) })
-    expect(result).toEqual({
-      ok: false,
-      reason: "Net worth doesn't match the Totals tab.",
+    const res = await importCall(owner.cookie, { ...FILES, totals: TOTALS.replace('"-€189,149.50"', '"-€189,149.00"') })
+    expect(res.status).toBe(422)
+    expect(res.json).toEqual({
+      error: "Net worth doesn't match the Totals tab. Nothing was imported.",
       mismatches: [{ month: '2024-02-01', sheetCents: -18914900, importCents: -18914950 }],
     })
     expect((await call('/accounts', { cookie: owner.cookie })).json!.accounts).toEqual([])
   })
 
-  it('is for owners only, and only for their own household', async () => {
+  it('lists unreadable rows and writes nothing', async () => {
     const owner = await newHousehold('Sam')
-    const files = readSheetFolder(sheetFolder())
-    const noorEmail = `noor.import.${Date.now()}@example.nl`
-    const invite = await call('/household/invites', { body: { role: 'member' }, cookie: owner.cookie })
-    await call('/auth/invite/accept', { body: { token: invite.json!.url.split('/invite/')[1], name: 'Noor', email: noorEmail } })
-    expect(await importSheet({ email: noorEmail, files })).toMatchObject({ ok: false, reason: expect.stringMatching(/owner/) })
-    expect(await importSheet({ email: 'nobody@example.nl', files })).toMatchObject({ ok: false })
+    const res = await importCall(owner.cookie, { data: DATA.replaceAll('Mortgage,FALSE', 'Boat,FALSE'), totals: TOTALS })
+    expect(res.status).toBe(422)
+    expect(res.json!.problems).toHaveLength(3)
+    expect(res.json!.problems[0]).toMatch(/^Data row 4: unknown type "Boat"/)
+    expect((await call('/accounts', { cookie: owner.cookie })).json!.accounts).toEqual([])
+    expect((await importCall(owner.cookie, { data: DATA })).status).toBe(400)
+  })
+
+  it('is for owners only, and fills only their own household', async () => {
+    const owner = await newHousehold('Sam')
+    const member = await join(owner.cookie, 'Noor', 'member')
+    const viewer = await join(owner.cookie, 'Kim', 'viewer')
+    expect((await importCall(member.cookie, FILES, true)).status).toBe(403)
+    expect((await importCall(viewer.cookie)).status).toBe(403)
+    expect((await importCall('')).status).toBe(401)
 
     const other = await newHousehold('Robin')
-    await importSheet({ email: other.email, files })
+    expect((await importCall(other.cookie)).status).toBe(200)
     expect((await call('/accounts', { cookie: owner.cookie })).json!.accounts).toEqual([])
-    const member = await join(other.cookie, 'Kim', 'member')
-    expect((await call('/accounts', { cookie: member.cookie })).json!.accounts).toHaveLength(3)
+    expect((await call('/accounts', { cookie: member.cookie })).json!.accounts).toEqual([])
   })
 })

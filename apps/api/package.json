@@ -11,8 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "recovery-link": "tsx src/cli.ts recovery-link",
-    "import-sheet": "tsx src/cli.ts import-sheet"
+    "recovery-link": "tsx src/cli.ts recovery-link"
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.30",

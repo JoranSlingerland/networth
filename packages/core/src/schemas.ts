@@ -73,3 +73,29 @@ export const bucketInput = z
 export type BucketInput = z.infer<typeof bucketInput>
 
 export const oneOffInput = z.object({ note: z.string().trim().min(1).max(500) })
+
+export const sheetTabs = ['data', 'totals', 'buckets', 'oneOffs'] as const
+export type SheetTab = (typeof sheetTabs)[number]
+
+/** Which tab of the V3 sheet a CSV download is, from its file name: "Vermogen tracker V3 - Data.csv". */
+export function sheetTabOf(fileName: string): SheetTab | null {
+  const base = fileName
+    .toLowerCase()
+    .replace(/\.csv$/, '')
+    .replace(/\s*\(\d+\)$/, '')
+  const tab = (base.includes(' - ') ? base.slice(base.lastIndexOf(' - ') + 3) : base).trim()
+  if (tab === 'data') return 'data'
+  if (tab === 'totals') return 'totals'
+  if (tab === 'buckets') return 'buckets'
+  if (['one-offs', 'one offs', 'oneoffs'].includes(tab)) return 'oneOffs'
+  return null
+}
+
+const csvText = z.string().max(5_000_000, 'A CSV file can be at most 5 MB')
+
+/** The sheet's tabs as CSV text. Data and Totals are needed; Totals is what the import is checked against. */
+export const sheetImportInput = z.object({
+  files: z.object({ data: csvText, totals: csvText, buckets: csvText.optional(), oneOffs: csvText.optional() }),
+  dryRun: z.boolean(),
+})
+export type SheetImportInput = z.infer<typeof sheetImportInput>

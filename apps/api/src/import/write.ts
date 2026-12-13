@@ -1,58 +1,66 @@
-// cspell:words belegging beleggingen bezitting huis hypotheek liabilty liquide maand naam notitie oktober omschrijving oneoffs rekening rendement schuld spaarrekening sparen waarde woning
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+// cspell:words liabilty
 import { count, eq } from 'drizzle-orm'
+import type { SheetImportInput } from '@networth/core'
+import { Conflict } from '../data/household'
 import { db } from '../db/client'
-import { accounts, auditLog, balances, buckets, memberships, oneOffMonths, returnAssumptions, users } from '../db/schema'
-import { checkTotals, parseSheet, SheetError, type Sheet } from './sheet'
+import { accounts, auditLog, balances, buckets, oneOffMonths, returnAssumptions } from '../db/schema'
+import type { Member } from '../http/session'
+import { checkTotals, parseSheet, SheetError } from './sheet'
 
-/** Finds the tabs in a folder of CSV downloads, e.g. "Vermogen tracker V3 - Data.csv". */
-export function readSheetFolder(dir: string) {
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new SheetError([`${dir} is not a folder.`])
-  const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.csv'))
-  const find = (...tabs: string[]) => {
-    const file = files.find((f) => {
-      const base = f.toLowerCase().replace(/\.csv$/, '')
-      return tabs.some((t) => base === t || base.endsWith(` - ${t}`) || base.endsWith(`-${t}`))
-    })
-    return file ? readFileSync(join(dir, file), 'utf8') : undefined
+/** The sheet can't be imported as it is; nothing was written. */
+export class SheetRejected extends Error {
+  constructor(
+    message: string,
+    readonly details: { problems?: string[]; mismatches?: ReturnType<typeof checkTotals>['mismatches'] },
+  ) {
+    super(message)
   }
-  const data = find('data')
-  const totals = find('totals')
-  const missing = [!data && 'Data', !totals && 'Totals'].filter(Boolean)
-  if (missing.length) throw new SheetError([`No ${missing.join(' or ')} CSV in ${dir}. Download each tab with File → Download → CSV.`])
-  return { data: data!, totals: totals!, buckets: find('buckets'), oneOffs: find('one-offs', 'one offs', 'oneoffs') }
 }
 
-export type ImportResult =
-  { ok: true; written: boolean; sheet: Sheet; months: number } | { ok: false; reason: string; mismatches?: ReturnType<typeof checkTotals>['mismatches'] }
-
 /**
- * Imports the sheet into the household of the owner with this email, as
- * one write. The sheet is checked first: any month whose net worth differs
- * from the Totals tab stops it. Then it refuses a household that already
- * has accounts.
+ * Imports the sheet into the member's household as one write, or with
+ * dryRun only checks it and says what would come in. The sheet is checked
+ * first: any month whose net worth differs from the Totals tab stops it.
+ * A household that already has accounts is refused, so nothing doubles.
  */
-export async function importSheet(opts: { email: string; files: ReturnType<typeof readSheetFolder>; dryRun?: boolean }): Promise<ImportResult> {
-  const sheet = parseSheet(opts.files)
+export async function importSheet(member: Pick<Member, 'householdId' | 'userId'>, { files, dryRun }: SheetImportInput) {
+  let sheet
+  try {
+    sheet = parseSheet(files)
+  } catch (error) {
+    if (error instanceof SheetError) throw new SheetRejected("Some rows can't be read. Nothing was imported.", { problems: error.problems })
+    throw error
+  }
   const check = checkTotals(sheet)
-  if (check.mismatches.length) return { ok: false, reason: "Net worth doesn't match the Totals tab.", mismatches: check.mismatches }
-
-  const member = await db
-    .select({ userId: users.id, householdId: memberships.householdId, role: memberships.role })
-    .from(users)
-    .innerJoin(memberships, eq(memberships.userId, users.id))
-    .where(eq(users.email, opts.email.trim().toLowerCase()))
-    .get()
-  if (!member) return { ok: false, reason: 'Nobody in a household has that email address.' }
-  if (member.role !== 'owner') return { ok: false, reason: 'Only a household owner can import the sheet.' }
-
-  const existing = await db.select({ n: count() }).from(accounts).where(eq(accounts.householdId, member.householdId)).get()
-  if (existing?.n) return { ok: false, reason: 'This household already has accounts. The import is for a household that starts empty.' }
-
-  if (opts.dryRun) return { ok: true, written: false, sheet, months: check.months }
+  if (check.mismatches.length) {
+    throw new SheetRejected("Net worth doesn't match the Totals tab. Nothing was imported.", { mismatches: check.mismatches })
+  }
 
   const { householdId, userId } = member
+  const existing = await db.select({ n: count() }).from(accounts).where(eq(accounts.householdId, householdId)).get()
+  if (existing?.n) throw new Conflict('This household already has accounts. The sheet can only be imported into a household that starts empty.')
+
+  const months = sheet.balances.map((b) => b.month).toSorted()
+  const summary = {
+    written: !dryRun,
+    months: check.months,
+    from: months[0]!,
+    to: months.at(-1)!,
+    accounts: sheet.accounts.map((a) => ({
+      name: a.name,
+      type: a.type,
+      liquid: a.liquid,
+      kind: a.kind,
+      closedMonth: a.closedMonth,
+      rates: a.rates.length,
+      balances: sheet.balances.filter((b) => b.account === a.name).length,
+    })),
+    balances: sheet.balances.length,
+    buckets: sheet.buckets,
+    oneOffs: sheet.oneOffs,
+  }
+  if (dryRun) return summary
+
   const ids = new Map(sheet.accounts.map((a) => [a.name, crypto.randomUUID()]))
   const id = (name: string) => ids.get(name)!
   // Everything comes in shared; each person can make their own accounts personal afterwards.
@@ -83,8 +91,10 @@ export async function importSheet(opts: { email: string; files: ReturnType<typeo
     db.insert(auditLog).values({ householdId, userId, action: 'sheet.imported', entity: 'household', entityId: householdId }),
   ]
   await db.batch(writes as [(typeof writes)[number], ...typeof writes])
-  return { ok: true, written: true, sheet, months: check.months }
+  return summary
 }
+
+export type ImportSummary = Awaited<ReturnType<typeof importSheet>>
 
 function chunks<T>(list: T[], size: number) {
   const out: T[][] = []

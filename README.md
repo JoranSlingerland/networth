@@ -31,14 +31,13 @@ Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Mig
 
 ## Import the sheet
 
-The Vermogen tracker V3 history comes in once, into a household that has no accounts yet:
+The Vermogen tracker V3 history comes in once, from the app, into a household that has no accounts yet. The owner opens **Settings → Import sheet history**:
 
-1. In Google Sheets, download the **Data**, **Totals**, **Buckets** and **One-offs** tabs with File → Download → CSV, into one folder outside this repo.
-2. Check them first: `npm run import-sheet -- you@example.nl C:/path/to/folder --dry-run`. It lists every row it can't read, and every month where net worth differs from the Totals tab, to the cent.
-3. Import: the same command without `--dry-run`. On the server, copy the folder in and run it there:
-   `docker compose cp ./sheet networth-api:/tmp/sheet && docker compose exec networth-api node dist/cli.js import-sheet you@example.nl /tmp/sheet`
+1. In Google Sheets, download the **Data**, **Totals**, **Buckets** and **One-offs** tabs with File → Download → CSV.
+2. Choose or drop the files on the page and press **Check the files**. It lists every row it can't read, and every month where net worth differs from the Totals tab, to the cent. Nothing is saved yet.
+3. When the check passes, the page shows what will come in. **Import** writes it all in one go.
 
-You give the email of the household owner. Nothing is written unless every month matches, and the import is one write, so it lands completely or not at all. Return percentages become a rate history per account, with a new rate wherever the sheet's rate changes. An account whose last balance is before the latest month comes in closed. Every account comes in shared; each person can make their own personal afterwards. Buckets come in as fixed amounts, so set a monthly amount on the Accounts page for a fund that grows. Delete the CSV files afterwards: they hold your balances.
+Return percentages become a rate history per account, with a new rate wherever the sheet's rate changes. An account whose last balance is before the latest month comes in closed. Every account comes in shared; each person can make their own personal afterwards. Buckets come in as fixed amounts. Delete the CSV files afterwards: they hold your balances.
 
 ## API
 
