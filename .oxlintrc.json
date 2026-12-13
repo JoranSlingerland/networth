@@ -53,7 +53,7 @@
   "ignorePatterns": ["dist", "coverage", "apps/api/drizzle"],
   "overrides": [
     {
-      "files": ["apps/api/src/index.ts", "scripts/**"],
+      "files": ["apps/api/src/index.ts", "scripts/**", "apps/api/src/cli.ts"],
       "rules": {
         "no-console": "off"
       }
