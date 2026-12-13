@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, KeyRound, LogOut, Monitor, Moon, Smartphone, Sun, Upload } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { authClient, deviceName, passkeyError } from '@/lib/auth-client'
 import { dayLabel } from '@/lib/format'
+import { useSession } from '@/lib/session'
 import { useUi, type Theme } from '@/lib/store'
 
 /** "Firefox on Windows", from a user agent string. Good enough to recognise your own devices. */
@@ -53,6 +54,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 
 export function Settings() {
   const { theme, setTheme } = useUi()
+  const { role } = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [passkeyProblem, setPasskeyProblem] = useState<string>()
@@ -188,15 +190,22 @@ export function Settings() {
           </ul>
         </Section>
 
-        <Section id="data" title="Your data" description="Everything stays on your own server. Export and import arrive with the sheet import.">
+        <Section id="data" title="Your data" description="Everything stays on your own server.">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled>
+            <Button variant="outline" disabled title="Not built yet">
               <Download /> Export balances as CSV
             </Button>
-            <Button variant="outline" disabled>
-              <Upload /> Import sheet history
-            </Button>
+            {role === 'owner' && (
+              <Button variant="outline" asChild>
+                <Link to="/import">
+                  <Upload /> Import sheet history
+                </Link>
+              </Button>
+            )}
           </div>
+          {role === 'owner' && (
+            <p className="mt-3 text-sm text-muted-foreground">Brings in the Vermogen tracker V3 history once, into a household without accounts.</p>
+          )}
         </Section>
 
         <Section id="account" title="Sign out">

@@ -2,6 +2,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The whole error body, for endpoints that explain more than one message */
+    readonly body: Record<string, unknown> = {},
   ) {
     super(message)
   }
@@ -16,10 +18,10 @@ export async function api<T = void>(path: string, opts: { method?: string; body?
     credentials: 'same-origin',
   })
   if (res.status === 204) return undefined as T
-  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string } & Record<string, unknown>
   if (!res.ok) {
     const fallback = res.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'That did not work.'
-    throw new ApiError(res.status, data.error ?? data.message ?? fallback)
+    throw new ApiError(res.status, data.error ?? data.message ?? fallback, data)
   }
   return data as T
 }
@@ -55,3 +57,30 @@ export type InvitePreview = {
 }
 
 export type NewLink = { id: string; url: string; expiresAt: string }
+
+export type AccountType = 'savings' | 'investments' | 'property' | 'car' | 'mortgage'
+
+/** What POST /import/sheet found in the sheet, and whether it was written. */
+export type ImportSummary = {
+  written: boolean
+  months: number
+  from: string
+  to: string
+  accounts: {
+    name: string
+    type: AccountType
+    liquid: boolean
+    kind: 'asset' | 'liability'
+    closedMonth: string | null
+    rates: number
+    balances: number
+  }[]
+  balances: number
+  buckets: { name: string; amountCents: number }[]
+  oneOffs: { month: string; note: string }[]
+}
+
+export type ImportRejection = {
+  problems?: string[]
+  mismatches?: { month: string; sheetCents: number | null; importCents: number }[]
+}

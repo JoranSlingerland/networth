@@ -29,6 +29,16 @@ Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 
 Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Migrations run when the API starts.
 
+## Import the sheet
+
+The Vermogen tracker V3 history comes in once, from the app, into a household that has no accounts yet. The owner opens **Settings → Import sheet history**:
+
+1. In Google Sheets, download the **Data**, **Totals**, **Buckets** and **One-offs** tabs with File → Download → CSV.
+2. Choose or drop the files on the page and press **Check the files**. It lists every row it can't read, and every month where net worth differs from the Totals tab, to the cent. Nothing is saved yet.
+3. When the check passes, the page shows what will come in. **Import** writes it all in one go.
+
+Return percentages become a rate history per account, with a new rate wherever the sheet's rate changes. An account whose last balance is before the latest month comes in closed. Every account comes in shared; each person can make their own personal afterwards. Buckets come in as fixed amounts. Delete the CSV files afterwards: they hold your balances.
+
 ## API
 
 Everything under `/api` needs a session, and every query is limited to your household. Someone else's personal account answers 404, exactly like an id that doesn't exist. Viewers can read; owners and members can change the money. Amounts are integer cents, and months are the first day of the month (`2026-12-01`).
