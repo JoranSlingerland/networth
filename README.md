@@ -48,6 +48,13 @@ The API container needs these, set as Coolify secrets in production:
 
 On first start the API logs a one-time setup link for the owner account (valid 24 hours, replaced on every restart until used).
 
+**Lost passkeys.** There is no email by default, so getting back in goes through links:
+
+- A member: the owner makes a recovery link on the Household page.
+- Anyone, including the owner: on the server, `docker compose exec networth-api node dist/cli.js recovery-link you@example.nl` prints a one-time sign-in link valid for 24 hours. In development: `npm run recovery-link -- you@example.nl`.
+
+Setting `SMTP_URL` adds sign-in links by email on top of this.
+
 ## Release
 
 `main` is protected: every change goes through a pull request that passes CI. Each push to `main` publishes both images as `edge`.

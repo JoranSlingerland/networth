@@ -11,6 +11,7 @@
     "dev:web": "npm run dev --workspace @networth/web",
     "db:generate": "npm run db:generate --workspace @networth/api",
     "db:studio": "npm run db:studio --workspace @networth/api",
+    "recovery-link": "npm run recovery-link -w @networth/api --",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "oxlint --deny-warnings",

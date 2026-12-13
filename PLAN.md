@@ -137,7 +137,7 @@ All outbound calls go from the API container, never the browser, so the frontend
 Proper multi-user auth is part of phase 1, and the Tailscale boundary from Packetwalk stays as the outer layer around it.
 
 - **Network:** reachable only over Tailscale and the VPS IP allowlist (home and work); no public DNS answer for the API path
-- **Login:** Better Auth in the API; passkeys (WebAuthn) as the main login, an emailed magic link for recovery, a second passkey per user encouraged
+- **Login:** Better Auth in the API; passkeys (WebAuthn) as the main login and a second passkey per user encouraged. Recovery without email: the owner makes a one-time link for a member, and a command on the server makes one for anyone, the owner included. An emailed magic link is added once there is an SMTP server
 - **Sessions:** HttpOnly, Secure, SameSite=Strict cookie; server-side sessions so a lost phone can be signed out from another device
 - **Households and roles:** owner manages users and settings, member enters balances and sees shared plus own accounts, viewer reads only
 - **Invites:** the owner invites by a single-use link with a role; no open sign-up
@@ -206,14 +206,14 @@ Phase 1 alone replaces the sheet; each later phase adds automation. Effort is a 
 
 With bank sync parked, the main risk is data leaking between users; everything else is a known build.
 
-| Risk                                             | Impact                                    | Mitigation                                                                |
-| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------- |
-| A query misses the household or owner filter     | One user sees another's personal accounts | All data access through one scoped layer; isolation tests per endpoint    |
-| A user loses their only passkey                  | Locked out                                | Second passkey per user, magic-link recovery, owner can reset             |
-| SQLite file lost or corrupted                    | All history gone                          | Nightly encrypted backup plus monthly restore test                        |
-| Return maths wrong (XIRR edge cases, month ends) | Misleading figures                        | Core package unit-tested against the V3 sheet values                      |
-| Box 3 rules change                               | Snapshot misread as a tax figure          | Show balances on 1 January only, no tax calculation                       |
-| Maintenance drifts                               | Dependencies go stale                     | Dependabot in the repo, weekly npm and monthly Actions and Docker updates |
+| Risk                                             | Impact                                    | Mitigation                                                                      |
+| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------- |
+| A query misses the household or owner filter     | One user sees another's personal accounts | All data access through one scoped layer; isolation tests per endpoint          |
+| A user loses their only passkey                  | Locked out                                | Second passkey per user, owner recovery links, a recovery command on the server |
+| SQLite file lost or corrupted                    | All history gone                          | Nightly encrypted backup plus monthly restore test                              |
+| Return maths wrong (XIRR edge cases, month ends) | Misleading figures                        | Core package unit-tested against the V3 sheet values                            |
+| Box 3 rules change                               | Snapshot misread as a tax figure          | Show balances on 1 January only, no tax calculation                             |
+| Maintenance drifts                               | Dependencies go stale                     | Dependabot in the repo, weekly npm and monthly Actions and Docker updates       |
 
 **Open questions**
 
