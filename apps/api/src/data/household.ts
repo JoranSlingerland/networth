@@ -13,6 +13,12 @@ import type { Member } from '../http/session'
 
 export class NotFound extends Error {}
 export class Conflict extends Error {}
+/** Input that passes the schema but breaks a rule, e.g. a positive mortgage balance. */
+export class Invalid extends Error {}
+
+/** Accounts a member may see: shared ones in their household, and their own personal ones. */
+export const visibleAccounts = (member: Pick<Member, 'householdId' | 'userId'>) =>
+  and(eq(accounts.householdId, member.householdId), or(isNull(accounts.ownerUserId), eq(accounts.ownerUserId, member.userId)))
 
 const inviteUrl = (token: string) => `${config.publicUrl}/invite/${token}`
 
@@ -42,8 +48,7 @@ export function householdData(member: Member) {
   }
 
   return {
-    /** Accounts this member may see: shared ones, and their own personal ones. */
-    visibleAccounts: () => and(eq(accounts.householdId, householdId), or(isNull(accounts.ownerUserId), eq(accounts.ownerUserId, member.userId))),
+    visibleAccounts: () => visibleAccounts(member),
 
     async household() {
       const row = await db.select({ id: households.id, name: households.name }).from(households).where(eq(households.id, householdId)).get()

@@ -15,6 +15,13 @@
       "when": 1797189850968,
       "tag": "0001_auth_households",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797191644042,
+      "tag": "0002_finances",
+      "breakpoints": true
     }
   ]
 }
