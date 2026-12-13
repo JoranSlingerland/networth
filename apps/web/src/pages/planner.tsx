@@ -6,6 +6,8 @@ import { tipFor } from '@/lib/tooltip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { euro, euroAxis, percent } from '@/lib/format'
+import { LedgerError, LedgerLoading, NoBalancesYet } from '@/components/ledger-state'
+import { useLedger, type Ledger } from '@/lib/ledger'
 import { expectedReturns, keyFigures } from '@/lib/series'
 
 const axisTick = { fill: 'var(--muted-foreground)', fontSize: 12 }
@@ -22,8 +24,23 @@ function project(start: number, monthly: number, rate: number, years: number) {
 }
 
 export function Planner() {
-  const k = keyFigures('all')
-  const base = expectedReturns('all').weighted
+  const { ledger, error } = useLedger()
+  if (error) return <LedgerError />
+  if (!ledger) return <LedgerLoading />
+  if (!ledger.latest) {
+    return (
+      <>
+        <PageHeader title="Planner" />
+        <NoBalancesYet ledger={ledger} />
+      </>
+    )
+  }
+  return <Plan L={ledger} />
+}
+
+function Plan({ L }: { L: Ledger }) {
+  const k = keyFigures(L, 'all')
+  const base = expectedReturns(L, 'all', L.latest!).weighted
   const [monthly, setMonthly] = useState('750')
   const [rate, setRate] = useState((Math.round(base * 1000) / 10).toLocaleString('nl-NL'))
   const [years, setYears] = useState('15')
@@ -36,9 +53,9 @@ export function Planner() {
     const mid = project(k.netWorth, m, r, n)
     const low = project(k.netWorth, m, r - SPREAD, n)
     const high = project(k.netWorth, m, r + SPREAD, n)
-    const startYear = 2026
+    const startYear = Number(L.latest!.slice(0, 4))
     return mid.map((v, i) => ({ year: String(startYear + i), mid: v, band: [low[i]!, high[i]!] as [number, number] }))
-  }, [k.netWorth, m, r, n])
+  }, [k.netWorth, m, r, n, L.latest])
   const end = data.at(-1)!
 
   return (

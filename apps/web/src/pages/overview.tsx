@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ChartFrame } from '@/components/chart-frame'
 import { CompositionBar, ExpectedReturnChart, LiquidChart, MonthlyChangeChart, NetWorthHero, YearEndChart } from '@/components/charts'
 import { Button } from '@/components/ui/button'
+import { LedgerError, LedgerLoading, NoBalancesYet } from '@/components/ledger-state'
 import { ViewFilter } from '@/components/view-filter'
 import { euro, monthLabel, monthName, percent, signedEuro, signedPercent } from '@/lib/format'
 import {
@@ -20,19 +21,37 @@ import {
 } from '@/lib/series'
 import { useUi } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { ENTRY_MONTH, LATEST_MONTH } from '@/mock/household'
+import type { Month } from '@networth/core'
+import { useLedger, type Ledger } from '@/lib/ledger'
+import { useSession } from '@/lib/session'
 
 export function Overview() {
+  const { ledger, error } = useLedger()
+  if (error) return <LedgerError />
+  if (!ledger) return <LedgerLoading />
+  if (!ledger.latest) {
+    return (
+      <>
+        <h1 className="sr-only">Overview</h1>
+        <NoBalancesYet ledger={ledger} />
+      </>
+    )
+  }
+  return <Dashboard L={ledger} latest={ledger.latest} />
+}
+
+function Dashboard({ L, latest }: { L: Ledger; latest: Month }) {
   const view = useUi((s) => s.view)
-  const nw = netWorthSeries(view)
-  const k = keyFigures(view)
-  const changes = monthlyChange(view)
-  const liquid = liquidSeries(view)
-  const years = yearEnd(view)
-  const comp = composition(view)
-  const returns = expectedReturns(view)
-  const returnSeries = expectedReturnSeries(view)
-  const b3 = box3(view)
+  const { role } = useSession()
+  const nw = netWorthSeries(L, view)
+  const k = keyFigures(L, view)
+  const changes = monthlyChange(L, view)
+  const liquid = liquidSeries(L, view)
+  const years = yearEnd(L, view)
+  const comp = composition(L, view, latest)
+  const returns = expectedReturns(L, view, latest)
+  const returnSeries = expectedReturnSeries(L, view)
+  const b3 = box3(L, view)
 
   return (
     <>
@@ -40,20 +59,26 @@ export function Overview() {
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <ViewFilter />
-        <Button asChild className="bg-now text-now-foreground hover:bg-now/90">
-          <Link to="/enter">
-            <CalendarPlus />
-            Enter {monthName(ENTRY_MONTH)} balances
-          </Link>
-        </Button>
+        {role !== 'viewer' && (
+          <Button asChild className="bg-now text-now-foreground hover:bg-now/90">
+            <Link to="/enter">
+              <CalendarPlus />
+              Enter {monthName(L.entry)} balances
+            </Link>
+          </Button>
+        )}
       </div>
 
       <NetWorthHero data={nw} />
 
       <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-6 md:grid-cols-4">
-        <Figure label={`Change in ${monthName(LATEST_MONTH)}`} value={signedEuro(k.change)} delta={k.changePct} />
-        <Figure label="Past 12 months" value={signedEuro(k.yearChange)} />
-        <Figure label="Liquid" value={euro(k.liquid)} note={`${percent(k.liquid / k.netWorth)} of net worth`} />
+        <Figure label={`Change in ${monthName(latest)}`} value={signedEuro(k.change)} delta={k.changePct} />
+        <Figure
+          label="Past 12 months"
+          value={k.yearChange === null ? '–' : signedEuro(k.yearChange)}
+          note={k.yearChange === null ? 'Not a year of history yet' : undefined}
+        />
+        <Figure label="Liquid" value={euro(k.liquid)} note={k.netWorth > 0 ? `${percent(k.liquid / k.netWorth)} of net worth` : undefined} />
         <Figure label="Expected return" value={percent(k.weighted)} note={`about ${euro(k.expected)} a year`} />
       </dl>
 
@@ -80,7 +105,7 @@ export function Overview() {
         <ChartFrame
           className="lg:col-span-5"
           title="What it's made of"
-          description={`Assets at the end of ${monthName(LATEST_MONTH)}.`}
+          description={`Assets at the end of ${monthName(latest)}.`}
           table={{
             columns: [{ label: 'Type' }, { label: 'Value', align: 'right' }, { label: 'Share', align: 'right' }],
             rows: comp.assets.map((a) => [TYPE_LABEL[a.type], euro(a.value), percent(a.value / comp.totalAssets)]),
@@ -158,7 +183,7 @@ export function Overview() {
                 <tr key={r.account.id} className="border-b last:border-0">
                   <td className="py-2">
                     {r.account.name}
-                    {r.account.ownerId !== null && <span className="ml-1.5 text-xs text-muted-foreground">{ownerName(r.account).toLowerCase()}</span>}
+                    {r.account.ownerUserId !== null && <span className="ml-1.5 text-xs text-muted-foreground">{ownerName(L, r.account).toLowerCase()}</span>}
                   </td>
                   <td className="py-2 text-right tabular-nums">{euro(r.value)}</td>
                   <td className="py-2 text-right tabular-nums">{percent(r.rate)}</td>

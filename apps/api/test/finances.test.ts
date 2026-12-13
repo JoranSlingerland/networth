@@ -91,7 +91,7 @@ describe('return rates', () => {
 
 describe('balances', () => {
   it('saves a month, overwrites it, and shows last month beside it', async () => {
-    const { cookie, householdId } = await newHousehold()
+    const { cookie, householdId, userId } = await newHousehold()
     const sav = await addAccount(cookie, savings)
     const mort = await addAccount(cookie, mortgage)
     const save = (month: string, balances: unknown[]) => call('/balances', { method: 'PUT', body: { month, balances }, cookie })
@@ -112,14 +112,14 @@ describe('balances', () => {
       month: '2026-11-01',
       complete: false,
       accounts: [
-        { accountId: sav, valueCents: 1_200_00, previousCents: 1_000_00, note: 'Bonus' },
+        { accountId: sav, valueCents: 1_200_00, previousCents: 1_000_00, note: 'Bonus', enteredBy: userId },
         { accountId: mort, valueCents: null, previousCents: -300_000_00 },
       ],
     })
     expect((await call('/months/2026-10-01', { cookie })).json!.complete).toBe(true)
 
     const all = await call('/balances?from=2026-11-01', { cookie })
-    expect(all.json!.balances).toEqual([{ accountId: sav, month: '2026-11-01', valueCents: 1_200_00, source: 'manual', note: 'Bonus' }])
+    expect(all.json!.balances).toEqual([{ accountId: sav, month: '2026-11-01', valueCents: 1_200_00, source: 'manual', note: 'Bonus', enteredBy: userId }])
     expect((await call('/balances?from=2026-11-15', { cookie })).status).toBe(400)
 
     // The audit log names the balance, never its amount.

@@ -54,6 +54,7 @@ export function financeData(member: Member) {
         valueCents: balances.valueCents,
         source: balances.source,
         note: balances.note,
+        enteredBy: balances.enteredBy,
       })
       .from(balances)
       .innerJoin(accounts, eq(accounts.id, balances.accountId))
@@ -236,6 +237,7 @@ export function financeData(member: Member) {
         ownerUserId: a.ownerUserId,
         valueCents: value(a.id, month)?.valueCents ?? null,
         note: value(a.id, month)?.note ?? null,
+        enteredBy: value(a.id, month)?.enteredBy ?? null,
         previousCents: value(a.id, previous)?.valueCents ?? null,
       }))
       return { month, complete: entries.length > 0 && entries.every((e) => e.valueCents !== null), accounts: entries }
