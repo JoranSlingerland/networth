@@ -29,6 +29,21 @@ Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 
 Schema change: edit `apps/api/src/db/schema.ts`, then `npm run db:generate`. Migrations run when the API starts.
 
+## API
+
+Everything under `/api` needs a session, and every query is limited to your household. Someone else's personal account answers 404, exactly like an id that doesn't exist. Viewers can read; owners and members can change the money. Amounts are integer cents, and months are the first day of the month (`2026-12-01`).
+
+| Endpoint                                                            | What it does                                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `GET/POST /accounts`, `PATCH/DELETE /accounts/:id`                  | Shared and your own accounts; `closedMonth` closes one. Only empty accounts delete |
+| `PUT/DELETE /accounts/:id/rates/:validFrom`                         | Expected annual return as a fraction, valid from that month until the next one     |
+| `GET /balances?from&to`, `PUT /balances`, `DELETE /balances/:id/:m` | `PUT` saves one month for several accounts in one write; liabilities are negative  |
+| `GET /months/:month`                                                | The entry form: each account expected that month, its value and last month's       |
+| `GET/POST /buckets`, `PUT/DELETE /buckets/:id`                      | Reserved cash: a fixed amount, or one that grows monthly from a start month        |
+| `GET /one-off-months`, `PUT/DELETE /one-off-months/:month`          | Months marked as unusual, with a note                                              |
+
+Every change is written to the audit log with ids only, never amounts or names.
+
 ## Run with Docker
 
 ```sh

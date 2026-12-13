@@ -81,10 +81,14 @@ export const accounts = sqliteTable(
     /** null = shared with the whole household */
     ownerUserId: text('owner_user_id').references(() => users.id),
     name: text('name').notNull(),
+    /** Bank, broker or where the value comes from, e.g. "WOZ value" */
+    institution: text('institution'),
     type: text('type', { enum: ['savings', 'investments', 'property', 'car', 'mortgage'] }).notNull(),
     liquid: integer('liquid', { mode: 'boolean' }).notNull(),
     kind: text('kind', { enum: ['asset', 'liability'] }).notNull(),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    /** Last month with a balance, set when the account is closed (active false) */
+    closedMonth: text('closed_month'),
     sort: integer('sort').notNull().default(0),
     createdAt: createdAt(),
   },
